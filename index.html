@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KantekGO - Beranda</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div class="logo">KantekGO!</div>
+      <nav id="nav">
+        <a href="index.html">Beranda</a>
+        <a href="buyer.html">Pembeli</a>
+        <a href="seller.html">Penjual</a>
+        <span id="userArea"><a href="login.html">Masuk / Daftar</a></span>
+      </nav>
+    </header>
+
+    <main>
+      <h1>Selamat datang di KantekGO Demo</h1>
+      <p>Platform demo: pembeli bisa memilih gerai & menu, bayar pakai QRIS (simulasi). Penjual bisa mendaftar QRIS, lihat order, dan ubah status.</p>
+
+      <section>
+        <h2>Langkah cepat</h2>
+        <ol>
+          <li>Daftar sebagai Pembeli atau Penjual (signup).</li>
+          <li>Jika penjual: masuk ke dashboard penjual, tambah menu dan daftarkan QRIS (kode simulasi).</li>
+          <li>Jika pembeli: buka halaman Pembeli, pilih gerai, pilih menu, dan bayar pakai QRIS.</li>
+        </ol>
+      </section>
+
+    </main>
+
+    <footer>Demo - Jangan gunakan di produksi. Password tersimpan di localStorage.</footer>
+  </div>
+
+  <script>
+    // render user area
+    function renderUserArea() {
+      const ua = document.getElementById('userArea');
+      const cur = JSON.parse(localStorage.getItem('currentUser') || 'null');
+      if (!cur) {
+        ua.innerHTML = '<a href="login.html">Masuk / Daftar</a>';
+      } else {
+        ua.innerHTML = '<span>Halo, ' + cur.name + ' (' + cur.role + ')</span> <a href="#" id="logout">Keluar</a>';
+        document.getElementById('logout').addEventListener('click', ()=>{
+          localStorage.removeItem('currentUser');
+          location.reload();
+        });
+      }
+    }
+    renderUserArea();
+  </script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Penjual - KantekGO</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="card">
+      <strong>Dashboard Penjual</strong>
+      <div class="small">Tambah menu, daftarkan QRIS, lihat & ubah status order.</div>
+    </header>
+
+    <div class="card">
+      <h3>Profil Penjual</h3>
+      <div id="profileInfo"></div>
+    </div>
+
+    <div class="card">
+      <h3>Daftarkan / Update QRIS</h3>
+      <p class="small">Masukkan kode QRIS (simulasi) yang akan digunakan pembeli untuk membayar jumlah tertentu.</p>
+      <label class="field">QRIS ID <input id="qrisInput" placeholder="contoh: QRIS-12345"></label>
+      <button class="btn" id="saveQris">Simpan QRIS</button>
+      <div id="qmsg" class="small" style="margin-top:8px;color:green"></div>
+    </div>
+
+    <div class="card">
+      <h3>Menu Gerai</h3>
+      <label class="field">Nama Menu <input id="mname"></label>
+      <label class="field">Harga (angka saja) <input id="mprice" type="number"></label>
+      <button class="btn" id="addMenu">Tambah Menu</button>
+      <div id="menusList" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h3>Pesanan Masuk</h3>
+      <div id="ordersArea"></div>
+    </div>
+
+    <div style="margin-top:12px"><a href="index.html" class="small">Kembali</a></div>
+
+  </div>
+
+<script>
+  const cur = JSON.parse(localStorage.getItem('currentUser')||'null');
+  if (!cur || cur.role !== 'seller') {
+    alert('Akses penjual: silakan login sebagai Penjual.');
+    location.href = 'login.html';
+  }
+
+  // ensure seller record exists
+  const sellersAll = JSON.parse(localStorage.getItem('sellers')||'{}');
+  if (!sellersAll[cur.email]) {
+    sellersAll[cur.email] = { qris: null, menus: [], orders: [] };
+    localStorage.setItem('sellers', JSON.stringify(sellersAll));
+  }
+
+  function renderProfile() {
+    const s = JSON.parse(localStorage.getItem('sellers')||'{}')[cur.email];
+    document.getElementById('profileInfo').innerHTML = `<p><strong>Nama</strong>: ${cur.name}</p>
+      <p><strong>Email</strong>: ${cur.email}</p>
+      <p><strong>QRIS</strong>: ${s.qris ? s.qris : '<em>Belum terdaftar</em>'}</p>`;
+    document.getElementById('qrisInput').value = s.qris || '';
+    renderMenus();
+    renderOrders();
+  }
+
+  document.getElementById('saveQris').addEventListener('click', ()=>{
+    const val = (document.getElementById('qrisInput').value || '').trim();
+    if (!val) { document.getElementById('qmsg').textContent = 'Isi QRIS ID.'; return; }
+    const sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+    sellers[cur.email].qris = val;
+    localStorage.setItem('sellers', JSON.stringify(sellers));
+    document.getElementById('qmsg').textContent = 'QRIS disimpan.';
+    renderProfile();
+  });
+
+  document.getElementById('addMenu').addEventListener('click', ()=>{
+    const name = (document.getElementById('mname').value || '').trim();
+    const price = Number(document.getElementById('mprice').value || 0);
+    if (!name || !price) return alert('Isi nama dan harga.');
+    const sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+    sellers[cur.email].menus = sellers[cur.email].menus || [];
+    sellers[cur.email].menus.push({ name, price });
+    localStorage.setItem('sellers', JSON.stringify(sellers));
+    document.getElementById('mname').value=''; document.getElementById('mprice').value='';
+    renderProfile();
+  });
+
+  function renderMenus() {
+    const s = JSON.parse(localStorage.getItem('sellers')||'{}')[cur.email];
+    const el = document.getElementById('menusList');
+    if (!s.menus || !s.menus.length) { el.innerHTML = '<div class="small">Belum ada menu.</div>'; return; }
+    let html = '<table><thead><tr><th>Menu</th><th>Harga</th></tr></thead><tbody>';
+    s.menus.forEach(m => { html += `<tr><td>${m.name}</td><td>Rp ${m.price.toLocaleString('id')}</td></tr>`; });
+    html += '</tbody></table>';
+    el.innerHTML = html;
+  }
+
+  function renderOrders() {
+    const s = JSON.parse(localStorage.getItem('sellers')||'{}')[cur.email];
+    const area = document.getElementById('ordersArea');
+    if (!s.orders || !s.orders.length) { area.innerHTML = '<div class="small">Belum ada pesanan.</div>'; return; }
+    let html = '<table><thead><tr><th>Order</th><th>Pembeli</th><th>Jumlah</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+    s.orders.slice().reverse().forEach(o => {
+      html += `<tr><td>${o.id}</td><td>${o.buyer}</td><td>Rp ${o.amount.toLocaleString('id')}</td><td>${o.status || '—'}</td>
+        <td>
+          <select data-order="${o.id}" class="statusSel">
+            <option value="waiting_payment">waiting_payment</option>
+            <option value="paid">paid</option>
+            <option value="preparing">preparing</option>
+            <option value="ready">ready</option>
+            <option value="completed">completed</option>
+            <option value="cancelled">cancelled</option>
+          </select>
+          <button class="btn" data-order="${o.id}" onclick="saveStatus(this)">Simpan</button>
+        </td></tr>`;
+    });
+    html += '</tbody></table>';
+    area.innerHTML = html;
+    // set selects current value
+    document.querySelectorAll('.statusSel').forEach(sel=>{
+      const id = sel.dataset.order;
+      const sorders = JSON.parse(localStorage.getItem('sellers')||'{}')[cur.email].orders || [];
+      const ord = sorders.find(x=>x.id===id);
+      if (ord) sel.value = ord.status || 'waiting_payment';
+    });
+  }
+
+  window.saveStatus = function(btn) {
+    const id = btn.dataset.order;
+    const sel = document.querySelector(`select[data-order="${id}"]`);
+    const newStatus = sel.value;
+    // update seller.orders and global orders
+    const sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+    sellers[cur.email].orders = sellers[cur.email].orders.map(o => o.id===id ? Object.assign(o, { status: newStatus }) : o);
+    localStorage.setItem('sellers', JSON.stringify(sellers));
+
+    const orders = JSON.parse(localStorage.getItem('orders')||'[]');
+    const ordersUpdated = orders.map(o => o.id===id ? Object.assign(o, { status: newStatus }) : o);
+    localStorage.setItem('orders', JSON.stringify(ordersUpdated));
+    alert('Status diperbarui: ' + newStatus);
+    renderOrders();
+  }
+
+  renderProfile();
+</script>
+</body>
+</html>

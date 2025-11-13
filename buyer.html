@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pembeli - KantekGO</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="card">
+      <strong>Halaman Pembeli</strong>
+      <div class="small">Pilih gerai & menu, lalu bayar lewat QRIS (simulasi).</div>
+    </header>
+
+    <div class="card" id="storeList">
+      <h3>Daftar Gerai (tersedia)</h3>
+      <table id="storesTable"><thead><tr><th>Gerai (email pemilik)</th><th>Keterangan</th><th>Aksi</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card" id="menuArea" style="display:none">
+      <h3>Menu untuk <span id="storeTitle"></span></h3>
+      <table id="menuTable"><thead><tr><th>Menu</th><th>Harga</th><th>Aksi</th></tr></thead><tbody></tbody></table>
+      <div style="margin-top:12px">
+        <a href="status.html" class="small">Lihat Semua Pesanan Saya</a>
+      </div>
+    </div>
+
+    <div class="card" id="checkout" style="display:none">
+      <h3>Checkout</h3>
+      <div id="checkoutInfo"></div>
+      <div style="margin-top:12px">
+        <button class="btn" id="payQrisBtn">Bayar dengan QRIS</button>
+        <button class="btn" id="simulatePayment" style="background:#1976d2;margin-left:8px">Simulasikan Pembayaran (buyer)</button>
+      </div>
+      <div id="qrisArea" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+<script>
+  // auth check
+  const cur = JSON.parse(localStorage.getItem('currentUser')||'null');
+  if (!cur || cur.role !== 'buyer') {
+    alert('Akses pembeli: silakan login sebagai Pembeli.');
+    location.href = 'login.html';
+  }
+
+  // load sellers (registered sellers data)
+  function loadSellersTable() {
+    const sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+    const tbody = document.querySelector('#storesTable tbody');
+    tbody.innerHTML = '';
+    for (const email in sellers) {
+      const s = sellers[email];
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${email}</td><td>${s.qris ? 'QRIS terdaftar' : 'Belum daftarkan QRIS'}</td>
+        <td><button class="btn" onclick="openStore('${email}')">Pilih</button></td>`;
+      tbody.appendChild(tr);
+    }
+    if (!Object.keys(sellers).length) {
+      tbody.innerHTML = '<tr><td colspan="3">Belum ada gerai terdaftar. Mintalah penjual mendaftar.</td></tr>';
+    }
+  }
+
+  function openStore(email) {
+    const sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+    const s = sellers[email];
+    if (!s) return alert('Gerai tidak ditemukan.');
+    document.getElementById('menuArea').style.display = 'block';
+    document.getElementById('storeTitle').textContent = email;
+    const tbody = document.querySelector('#menuTable tbody');
+    tbody.innerHTML = '';
+    if (!s.menus || !s.menus.length) tbody.innerHTML = '<tr><td colspan="3">Tidak ada menu. Tunggu penjual menambah menu.</td></tr>';
+    else {
+      s.menus.forEach((m, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${m.name}</td><td>Rp ${m.price.toLocaleString('id')}</td>
+          <td><button class="btn" onclick="addToCart('${email}',${idx})">Pesan</button></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+    // store selected in temp
+    window.selectedStore = email;
+  }
+
+  function addToCart(sellerEmail, menuIdx) {
+    const sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+    const menu = sellers[sellerEmail].menus[menuIdx];
+    // create order
+    const orders = JSON.parse(localStorage.getItem('orders')||'[]');
+    const orderId = 'ORD' + Date.now();
+    const order = {
+      id: orderId,
+      buyer: cur.email,
+      seller: sellerEmail,
+      items: [{ name: menu.name, price: menu.price }],
+      amount: menu.price,
+      status: 'waiting_payment',
+      paymentMethod: null,
+      paymentInfo: null,
+      createdAt: new Date().toISOString()
+    };
+    orders.push(order);
+    localStorage.setItem('orders', JSON.stringify(orders));
+    // also push to seller.orders
+    sellers[sellerEmail].orders = sellers[sellerEmail].orders || [];
+    sellers[sellerEmail].orders.push(order);
+    localStorage.setItem('sellers', JSON.stringify(sellers));
+    alert('Pesanan dibuat: ' + orderId);
+    // show checkout for this last order
+    showCheckout(order);
+  }
+
+  function showCheckout(order) {
+    document.getElementById('checkout').style.display = 'block';
+    document.getElementById('checkoutInfo').innerHTML = `<p><strong>Order</strong>: ${order.id}</p>
+      <p><strong>Gerai</strong>: ${order.seller}</p>
+      <p><strong>Jumlah</strong>: Rp ${order.amount.toLocaleString('id')}</p>
+      <p class="small">Pilih QRIS jika penjual telah mendaftarkan QRIS.</p>`;
+    // store current checkout
+    window.currentOrder = order;
+    document.getElementById('qrisArea').innerHTML = '';
+  }
+
+  document.getElementById('payQrisBtn').addEventListener('click', ()=>{
+    const order = window.currentOrder;
+    if (!order) return alert('Tidak ada order untuk dibayar.');
+    const sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+    const s = sellers[order.seller];
+    if (!s || !s.qris) return alert('Penjual belum mendaftarkan QRIS.');
+    // generate QRIS payload (simulasi): qris://pay?seller=email&amount=...
+    const payload = `qris://pay?seller=${encodeURIComponent(order.seller)}&amount=${order.amount}&order=${order.id}`;
+    // set payment method and info
+    order.paymentMethod = 'qris';
+    order.paymentInfo = { payload };
+    // update global orders and seller orders
+    let orders = JSON.parse(localStorage.getItem('orders')||'[]');
+    orders = orders.map(o => o.id===order.id ? order : o);
+    localStorage.setItem('orders', JSON.stringify(orders));
+    // update seller copy
+    const sellerOrders = s.orders.map(o => o.id===order.id ? order : o);
+    s.orders = sellerOrders;
+    const sellersAll = JSON.parse(localStorage.getItem('sellers')||'{}');
+    sellersAll[order.seller] = s;
+    localStorage.setItem('sellers', JSON.stringify(sellersAll));
+    // render QR placeholder (canvas will draw)
+    const qArea = document.getElementById('qrisArea');
+    qArea.innerHTML = '<div class="small">QRIS untuk dibayar (scan dengan aplikasi bank) — payload:</div><pre id="payload"></pre><canvas id="qcanvas" width="200" height="200" class="qr-canvas"></canvas>';
+    document.getElementById('payload').textContent = payload;
+    // draw simple QR-like placeholder using text
+    const canvas = document.getElementById('qcanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0,0,200,200);
+    ctx.fillStyle = '#fff';
+    ctx.font = '12px monospace';
+    ctx.fillText('QRIS', 80, 30);
+    ctx.fillText('Rp ' + order.amount.toLocaleString('id'), 40, 110);
+    ctx.fillText(order.id, 10, 180);
+    // show simulate payment button (buyer)
+    document.getElementById('simulatePayment').onclick = function(){
+      // mark order paid (simulate external payment verification)
+      const allOrders = JSON.parse(localStorage.getItem('orders')||'[]');
+      const updated = allOrders.map(o => {
+        if (o.id === order.id) {
+          o.status = 'paid';
+          o.paymentStatus = 'paid';
+        }
+        return o;
+      });
+      localStorage.setItem('orders', JSON.stringify(updated));
+      // also update seller orders
+      const sellersAll2 = JSON.parse(localStorage.getItem('sellers')||'{}');
+      sellersAll2[order.seller].orders = sellersAll2[order.seller].orders.map(o => {
+        if (o.id===order.id) { o.status='paid'; o.paymentStatus='paid'; }
+        return o;
+      });
+      localStorage.setItem('sellers', JSON.stringify(sellersAll2));
+      alert('Pembayaran disimulasikan berhasil. Status: paid.');
+      location.href = 'status.html';
+    };
+  });
+
+  // init
+  loadSellersTable();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+/* Simple styles */
+body{font-family:Inter,Arial,sans-serif;background:#fbfbfb;color:#111;margin:0}
+.wrap{max-width:980px;margin:24px auto;padding:18px}
+.header{display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:700}
+nav a{margin-right:12px;text-decoration:none;color:#2b2b2b}
+h1{margin-top:6px}
+.card{background:#fff;padding:14px;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,0.06);margin-bottom:12px}
+.btn{display:inline-block;padding:8px 12px;border-radius:8px;background:#4caf50;color:#fff;text-decoration:none;border:none;cursor:pointer}
+.small{font-size:.9rem;color:#555}
+.field{display:block;margin:8px 0}
+input,select,textarea{padding:8px;width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:8px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+.qr-canvas{border:1px dashed #ddd;padding:8px;display:inline-block}

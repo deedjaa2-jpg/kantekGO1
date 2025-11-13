@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Status Pesanan - KantekGO</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h3>Daftar Pesanan Saya</h3>
+      <div id="ordersList"></div>
+      <div style="margin-top:12px"><a href="index.html" class="small">Kembali</a></div>
+    </div>
+  </div>
+
+<script>
+  const cur = JSON.parse(localStorage.getItem('currentUser')||'null');
+  if (!cur) { alert('Silakan login.'); location.href='login.html'; }
+  function loadMyOrders() {
+    const all = JSON.parse(localStorage.getItem('orders')||'[]');
+    const mine = all.filter(o => o.buyer === cur.email);
+    const area = document.getElementById('ordersList');
+    if (!mine.length) { area.innerHTML = '<div class="small">Belum ada pesanan.</div>'; return; }
+    let html = '<table><thead><tr><th>Order</th><th>Gerai</th><th>Jumlah</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
+    mine.slice().reverse().forEach(o => {
+      html += `<tr><td>${o.id}</td><td>${o.seller}</td><td>Rp ${o.amount.toLocaleString('id')}</td><td>${o.status}</td>
+        <td>${o.paymentMethod ? o.paymentMethod : '-'}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    area.innerHTML = html;
+  }
+  loadMyOrders();
+</script>
+</body>
+</html>

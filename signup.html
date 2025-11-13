@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Daftar - KantekGO</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap card">
+    <h2>Daftar Akun</h2>
+    <label class="field">Nama <input id="name" type="text"></label>
+    <label class="field">Email <input id="email" type="email"></label>
+    <label class="field">Password <input id="password" type="password"></label>
+    <label class="field">Peran
+      <select id="role">
+        <option value="buyer">Pembeli</option>
+        <option value="seller">Penjual</option>
+      </select>
+    </label>
+    <div>
+      <button class="btn" id="signupBtn">Daftar</button>
+      <a href="login.html" class="small" style="margin-left:12px">Saya sudah punya akun</a>
+    </div>
+    <div id="msg" class="small" style="color:red;margin-top:8px"></div>
+  </div>
+
+  <script>
+    document.getElementById('signupBtn').addEventListener('click', ()=>{
+      const name = (document.getElementById('name').value || '').trim();
+      const email = (document.getElementById('email').value || '').trim().toLowerCase();
+      const pw = document.getElementById('password').value || '';
+      const role = document.getElementById('role').value;
+      if (!name || !email || !pw) { document.getElementById('msg').textContent='Lengkapi semua field.'; return; }
+      if (pw.length < 6) { document.getElementById('msg').textContent='Password minimal 6 karakter.'; return; }
+      let users = JSON.parse(localStorage.getItem('users') || '[]');
+      if (users.find(u=>u.email===email)) { document.getElementById('msg').textContent='Email sudah terdaftar.'; return; }
+      const newUser = { name, email, password: pw, role };
+      users.push(newUser);
+      localStorage.setItem('users', JSON.stringify(users));
+      // if seller, also create empty seller record
+      if (role === 'seller') {
+        let sellers = JSON.parse(localStorage.getItem('sellers')||'{}');
+        sellers[email] = { qris: null, menus: [], orders: [] };
+        localStorage.setItem('sellers', JSON.stringify(sellers));
+      }
+      // auto-login
+      const cur = { name, email, role };
+      localStorage.setItem('currentUser', JSON.stringify(cur));
+      location.href = role === 'seller' ? 'seller.html' : 'buyer.html';
+    });
+  </script>
+</body>
+</html>

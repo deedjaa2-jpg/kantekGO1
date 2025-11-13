@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Masuk - KantekGO</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap card">
+    <h2>Masuk</h2>
+    <label class="field">Email <input id="email" type="email"></label>
+    <label class="field">Password <input id="password" type="password"></label>
+    <label class="field"><input id="remember" type="checkbox"> Ingat saya (local)</label>
+    <div>
+      <button class="btn" id="loginBtn">Masuk</button>
+      <a href="signup.html" class="small" style="margin-left:12px">Daftar baru</a>
+    </div>
+    <div id="msg" class="small" style="color:red;margin-top:8px"></div>
+  </div>
+
+  <script>
+    document.getElementById('loginBtn').addEventListener('click', ()=>{
+      const email = (document.getElementById('email').value || '').trim().toLowerCase();
+      const pw = document.getElementById('password').value || '';
+      if (!email || !pw) { document.getElementById('msg').textContent='Lengkapi field.'; return; }
+      let users = JSON.parse(localStorage.getItem('users') || '[]');
+      const u = users.find(x => x.email===email && x.password===pw);
+      if (!u) { document.getElementById('msg').textContent='Email atau password salah.'; return; }
+      // store currentUser without password
+      const cur = { name: u.name, email: u.email, role: u.role };
+      localStorage.setItem('currentUser', JSON.stringify(cur));
+      // redirect role-based
+      if (cur.role === 'seller') location.href = 'seller.html';
+      else location.href = 'buyer.html';
+    });
+
+    // quick redirect if already logged in
+    try {
+      const c = JSON.parse(localStorage.getItem('currentUser'));
+      if (c && c.role) {
+        location.href = c.role === 'seller' ? 'seller.html' : 'buyer.html';
+      }
+    } catch(e){}
+  </script>
+</body>
+</html>
